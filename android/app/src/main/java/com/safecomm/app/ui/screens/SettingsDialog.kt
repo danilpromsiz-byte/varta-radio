@@ -46,14 +46,13 @@ fun SettingsDialog(
     botToken: String,
     chatId: String,
     groupPassword: String,
-    githubRepo: String = "danilpromsiz-byte/varta-radio",
     appVersion: String = "1.2.3",
     updateStatusText: String = "",
     isUpdateAvailable: Boolean = false,
     isDownloadingUpdate: Boolean = false,
     downloadProgress: Int = 0,
-    onCheckUpdate: (String) -> Unit = {},
-    onForceUpdate: (String) -> Unit = {},
+    onCheckUpdate: () -> Unit = {},
+    onForceUpdate: () -> Unit = {},
     onInstallUpdate: () -> Unit = {},
     isRoomOwner: Boolean = false,
     isSuperAdmin: Boolean = false,
@@ -423,7 +422,7 @@ fun SettingsDialog(
                         }
 
                         Button(
-                            onClick = { onCheckUpdate(githubRepo) },
+                            onClick = { onCheckUpdate() },
                             modifier = Modifier.fillMaxWidth().height(42.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = TelegramBlue),
                             shape = RoundedCornerShape(10.dp)

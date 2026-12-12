@@ -387,9 +387,17 @@ class MainActivity : ComponentActivity() {
                         currentCallSign = telegramClient.callSign
                     },
                     appVersion = BuildConfig.VERSION_NAME,
-                    isUpdateAvailable = false,
+                    isUpdateAvailable = updateStatus is UpdateStatus.UpdateAvailable,
                     onCheckUpdate = {
-                        appUpdateManager.openGooglePlay(this@MainActivity)
+                        coroutineScope.launch {
+                            Toast.makeText(this@MainActivity, I18n.checkingUpdatesStatus(appLanguage), Toast.LENGTH_SHORT).show()
+                            val res = appUpdateManager.checkForUpdates(force = true)
+                            res.onSuccess { hasNewer ->
+                                if (!hasNewer) {
+                                    Toast.makeText(this@MainActivity, I18n.upToDateStatus(appLanguage, BuildConfig.VERSION_NAME), Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
                     },
                     onInstallUpdate = {
                         appUpdateManager.openGooglePlay(this@MainActivity)
@@ -493,7 +501,6 @@ class MainActivity : ComponentActivity() {
                     currentUserId = 1L,
                     capturedPhotoUri = capturedUri,
                     capturedPhotoFile = capturedFile,
-                    githubRepo = appUpdateManager.githubRepo,
                     appVersion = BuildConfig.VERSION_NAME,
                     updateStatusText = when (val s = updateStatus) {
                         is UpdateStatus.Checking -> I18n.checkingUpdatesStatus(this@MainActivity)
@@ -505,7 +512,7 @@ class MainActivity : ComponentActivity() {
                     isUpdateAvailable = updateStatus is UpdateStatus.UpdateAvailable,
                     isDownloadingUpdate = false,
                     downloadProgress = 0,
-                    onCheckUpdate = { _ ->
+                    onCheckUpdate = {
                         coroutineScope.launch {
                             Toast.makeText(this@MainActivity, I18n.checkingUpdatesStatus(appLanguage), Toast.LENGTH_SHORT).show()
                             val res = appUpdateManager.checkForUpdates(force = true)
@@ -518,7 +525,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onForceUpdate = { _ ->
+                    onForceUpdate = {
                         appUpdateManager.openGooglePlay(this@MainActivity)
                     },
                     onInstallUpdate = {

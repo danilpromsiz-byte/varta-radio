@@ -12,8 +12,8 @@ android {
         applicationId = "com.safecomm.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 41
-        versionName = "1.2.21"
+        versionCode = 42
+        versionName = "1.2.22"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -84,6 +84,7 @@ dependencies {
 
     // Google Services & Auth
     implementation(libs.play.services.auth)
+    implementation(libs.play.app.update)
 
     // Image Loading
     implementation(libs.coil.compose)
@@ -101,7 +102,7 @@ val copyTargetDirPaths = listOfNotNull(
     rootProject.projectDir.parentFile?.absolutePath,
     rootProject.projectDir.parentFile?.parentFile?.absolutePath
 )
-val aabVersionName = "1.2.21"
+val aabVersionName = "1.2.22"
 
 tasks.register("copyAabToRoot") {
     val bundleDirProvider = layout.buildDirectory.dir("outputs/bundle/release")

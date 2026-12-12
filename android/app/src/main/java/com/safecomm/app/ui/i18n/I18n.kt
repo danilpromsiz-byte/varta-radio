@@ -461,13 +461,13 @@ object I18n {
     fun openInGooglePlayBtn(lang: AppLanguage) = t(lang, "Открыть в Google Play", "Відкрити в Google Play", "Open in Google Play")
     fun openInGooglePlayBtn(c: Context) = openInGooglePlayBtn(LanguageManager.getLanguage(c))
 
-    fun reinstallUpdateBtn(lang: AppLanguage) = t(lang, "Принудительно переустановить", "Примусово перевстановити", "Reinstall latest from GitHub")
+    fun reinstallUpdateBtn(lang: AppLanguage) = t(lang, "Открыть в Google Play", "Відкрити в Google Play", "Open in Google Play")
     fun reinstallUpdateBtn(c: Context) = reinstallUpdateBtn(LanguageManager.getLanguage(c))
 
-    fun checkingUpdatesStatus(lang: AppLanguage) = t(lang, "Проверка релизов на GitHub...", "Перевірка релізів на GitHub...", "Checking GitHub releases...")
+    fun checkingUpdatesStatus(lang: AppLanguage) = t(lang, "Проверка обновлений в Google Play...", "Перевірка оновлень у Google Play...", "Checking Google Play updates...")
     fun checkingUpdatesStatus(c: Context) = checkingUpdatesStatus(LanguageManager.getLanguage(c))
 
-    fun updateAvailableStatus(lang: AppLanguage, v: String) = t(lang, "🎉 Доступна новая версия: $v!", "🎉 Доступна нова версія: $v!", "🎉 New version available: $v!")
+    fun updateAvailableStatus(lang: AppLanguage, v: String) = t(lang, "🎉 Доступно обновление в Google Play ($v)!", "🎉 Доступне оновлення в Google Play ($v)!", "🎉 Google Play update available ($v)!")
     fun updateAvailableStatus(c: Context, v: String) = updateAvailableStatus(LanguageManager.getLanguage(c), v)
 
     fun upToDateStatus(lang: AppLanguage, v: String) = t(lang, "✅ Установлена актуальная версия (v$v)", "✅ Встановлена актуальна версія (v$v)", "✅ Up to date (v$v)")
