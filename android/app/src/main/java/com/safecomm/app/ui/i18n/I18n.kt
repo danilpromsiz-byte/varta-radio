@@ -291,6 +291,35 @@ object I18n {
     )
     fun flashOnMessageDesc(c: Context) = flashOnMessageDesc(LanguageManager.getLanguage(c))
 
+    // Background Persistence & Auto-Start
+    fun backgroundSection(lang: AppLanguage) = t(lang, "Работа в фоне и автозапуск", "Робота у фоні та автозапуск", "Background & Auto-Start")
+    fun backgroundSection(c: Context) = backgroundSection(LanguageManager.getLanguage(c))
+    fun backgroundUnrestrictedStatus(lang: AppLanguage) = t(
+        lang,
+        "🟢 Активно 24/7: система не выгружает рацию из памяти",
+        "🟢 Активно 24/7: система не вивантажує рацію з пам'яті",
+        "🟢 Active 24/7: OS will keep radio alive in memory"
+    )
+    fun backgroundUnrestrictedStatus(c: Context) = backgroundUnrestrictedStatus(LanguageManager.getLanguage(c))
+    fun backgroundRestrictedStatus(lang: AppLanguage) = t(
+        lang,
+        "⚠️ Ограничено батареей: Android может закрывать фон",
+        "⚠️ Обмежено батареєю: Android може закривати фон",
+        "⚠️ Battery restricted: Android may stop background radio"
+    )
+    fun backgroundRestrictedStatus(c: Context) = backgroundRestrictedStatus(LanguageManager.getLanguage(c))
+    fun backgroundDesc(lang: AppLanguage) = t(
+        lang,
+        "Рация работает как постоянная служба и автоматически запускается после перезагрузки телефона.",
+        "Рація працює як постійна служба та автоматично запускається після перезавантаження телефону.",
+        "Walkie-talkie runs as an always-on service and auto-starts after device reboot."
+    )
+    fun backgroundDesc(c: Context) = backgroundDesc(LanguageManager.getLanguage(c))
+    fun disableBatteryOptBtn(lang: AppLanguage) = t(lang, "⚡ Без ограничений батареи", "⚡ Без обмежень батареї", "⚡ Unrestricted Battery")
+    fun disableBatteryOptBtn(c: Context) = disableBatteryOptBtn(LanguageManager.getLanguage(c))
+    fun autostartSettingsBtn(lang: AppLanguage) = t(lang, "🚀 Автозапуск (Xiaomi/OEM)", "🚀 Автозапуск (Xiaomi/OEM)", "🚀 System Auto-Start")
+    fun autostartSettingsBtn(c: Context) = autostartSettingsBtn(LanguageManager.getLanguage(c))
+
     fun missedVoicesBannerTitle(lang: AppLanguage, count: Int) = t(lang, "Пропущено сообщений: $count", "Пропущено повідомлень: $count", "Missed messages: $count")
     fun missedVoicesBannerTitle(c: Context, count: Int) = missedVoicesBannerTitle(LanguageManager.getLanguage(c), count)
 

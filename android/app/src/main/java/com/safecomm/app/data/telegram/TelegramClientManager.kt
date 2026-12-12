@@ -1092,6 +1092,28 @@ class TelegramClientManager(private val context: Context) {
         disconnectFromSector()
     }
 
+    /**
+     * Automatically restores the active radio channel connection after app restart or phone reboot,
+     * provided the user did not explicitly leave or log out of the channel.
+     */
+    fun restoreSavedSessionIfAny(): Boolean {
+        val savedRoom = communityLinkOrTag
+        val savedPass = communityPassword
+        if (savedRoom.isNotBlank() && savedPass.isNotBlank()) {
+            val currentUserTitle = telegramUsername.ifBlank { userPhoneNumber.ifBlank { callSign } }
+            if (_authState.value !is TelegramAuthState.Ready) {
+                _authState.value = TelegramAuthState.Ready(currentUserTitle, savedRoom)
+            }
+            val alreadyConnectedToSame = mqttClient?.isConnected == true &&
+                currentTopicBase == deriveTopicBase(savedRoom, savedPass)
+            if (!alreadyConnectedToSame) {
+                connectToSector(savedRoom, savedPass)
+            }
+            return true
+        }
+        return false
+    }
+
     // --- Real-Time Connection Engine ---
 
     fun connectToSector(sector: String, password: String) {

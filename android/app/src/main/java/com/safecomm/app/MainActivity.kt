@@ -47,10 +47,11 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var telegramClient: TelegramClientManager
-    private lateinit var walkieTalkieManager: WalkieTalkieManager
-    private lateinit var alertNotificationManager: AlertNotificationManager
-    private lateinit var locationHelper: LocationHelper
+    private val app: SafeCommApplication get() = SafeCommApplication.from(this)
+    private val telegramClient: TelegramClientManager get() = app.telegramClient
+    private val walkieTalkieManager: WalkieTalkieManager get() = app.walkieTalkieManager
+    private val alertNotificationManager: AlertNotificationManager get() = app.alertNotificationManager
+    private val locationHelper: LocationHelper get() = app.locationHelper
 
     private var currentPhotoUri: Uri? = null
     private var currentPhotoFile: File? = null
@@ -111,14 +112,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        telegramClient = TelegramClientManager(this)
-        walkieTalkieManager = WalkieTalkieManager(this)
-        alertNotificationManager = AlertNotificationManager(this)
-        locationHelper = LocationHelper(this)
+        app.markAppLaunched()
+        app.ensureRuntimeActive()
 
         checkPermissions()
         locationHelper.startLocationUpdates()
         handleNotificationIntent(intent)
+
+        try {
+            VartaRadioService.start(
+                this,
+                telegramClient.communityLinkOrTag,
+                telegramClient.callSign
+            )
+        } catch (e: Exception) {
+            Log.w("MainActivity", "Deferred service start in onCreate: ${e.message}")
+        }
 
         setContent {
             SafeCommTheme {
@@ -231,7 +240,7 @@ class MainActivity : ComponentActivity() {
         val tdAuthState by telegramClient.tdlibEngine.authState.collectAsState()
         val activeMembers by telegramClient.activeMembers.collectAsState()
 
-        val appUpdateManager = remember { AppUpdateManager(this@MainActivity) }
+        val appUpdateManager = remember { app.appUpdateManager }
         val updateStatus by appUpdateManager.updateStatus.collectAsState()
 
         if (showLanguagePrompt) {
@@ -245,43 +254,9 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        var alerts by remember { mutableStateOf<List<Alert>>(emptyList()) }
-        var voiceMessages by remember { mutableStateOf<List<VoiceMessage>>(emptyList()) }
-        var missedVoiceMessages by remember { mutableStateOf<List<VoiceMessage>>(emptyList()) }
-
-        DisposableEffect(Unit) {
-            val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
-            val receiver = object : android.content.BroadcastReceiver() {
-                override fun onReceive(context: android.content.Context?, intent: Intent?) {
-                    if (intent?.action == Intent.ACTION_SCREEN_ON) {
-                        val audioPrefs = getSharedPreferences("varta_audio_prefs", android.content.Context.MODE_PRIVATE)
-                        val manualPlay = audioPrefs.getBoolean("manual_play_screen_on", true)
-                        if (!manualPlay && missedVoiceMessages.isNotEmpty()) {
-                            val toPlay = missedVoiceMessages
-                            missedVoiceMessages = emptyList()
-                            toPlay.forEach { vm ->
-                                walkieTalkieManager.playLiveVoiceMessage(
-                                    audioUrl = vm.filePath,
-                                    senderNick = vm.senderNick,
-                                    durationSec = vm.durationSec,
-                                    messageId = vm.id
-                                ) {
-                                    alertNotificationManager.dismissVoiceNotification(vm.id)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            registerReceiver(receiver, filter)
-            onDispose {
-                try {
-                    unregisterReceiver(receiver)
-                } catch (e: Exception) {
-                    // ignore
-                }
-            }
-        }
+        val alerts by app.alerts.collectAsState()
+        val voiceMessages by app.voiceMessages.collectAsState()
+        val missedVoiceMessages by app.missedVoiceMessages.collectAsState()
 
         // Periodic background update check
         LaunchedEffect(Unit) {
@@ -303,9 +278,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val mainPrefs = remember { getSharedPreferences("varta_main_prefs", android.content.Context.MODE_PRIVATE) }
-        val audioModeString = mainPrefs.getString("audio_mode", AudioMode.SOUND.name) ?: AudioMode.SOUND.name
-        var audioMode by remember { mutableStateOf(try { AudioMode.valueOf(audioModeString) } catch (e: Exception) { AudioMode.SOUND }) }
+        val audioMode by app.audioMode.collectAsState()
 
         val isConnected by telegramClient.isSectorConnected.collectAsState()
         val connectionStatusText by telegramClient.connectionStatusText.collectAsState()
@@ -327,145 +300,6 @@ class MainActivity : ComponentActivity() {
         val voiceQueueCount by walkieTalkieManager.queueCount.collectAsState()
         var userStatus by remember { mutableStateOf<UserStatus>(telegramClient.userStatus) }
         var currentCallSign by remember { mutableStateOf<String>(telegramClient.callSign) }
-
-        // Auto-prune expired alerts periodically
-        LaunchedEffect(Unit) {
-            while (true) {
-                val now = System.currentTimeMillis()
-                alerts = alerts.filter { it.expiresAt <= 0L || it.expiresAt > now }
-                kotlinx.coroutines.delay(30 * 1000L)
-            }
-        }
-
-        // Handle incoming live events from Telegram cloud
-        LaunchedEffect(Unit) {
-            telegramClient.events.collect { event ->
-                when (event) {
-                    is TelegramLiveEvent.ConnectionState -> {
-                        // Handled directly via isSectorConnected StateFlow
-                    }
-                    is TelegramLiveEvent.LiveVoice -> {
-                        val targetRoom = event.roomName.ifBlank { telegramClient.communityLinkOrTag }
-                        alertNotificationManager.triggerFlashAlertIfEnabled(blinks = 2)
-
-                        if (event.isFromOtherRoom) {
-                            // Unplayed voice message from ANOTHER group:
-                            // 1. Post notification in шторка & Heads-Up over all windows
-                            alertNotificationManager.showUnplayedVoiceNotification(
-                                senderNick = event.senderNick,
-                                roomName = targetRoom,
-                                durationSec = event.durationSec,
-                                filePath = event.fileUrl,
-                                messageId = event.messageId,
-                                isFromOtherRoom = true
-                            )
-                            // 2. Play subtle incoming chirp / vibrate so user knows a message came in
-                            when (audioMode) {
-                                AudioMode.SOUND -> walkieTalkieManager.playIncomingRadioChirp()
-                                AudioMode.VIBRATE -> alertNotificationManager.triggerHapticAlert()
-                                AudioMode.SILENT -> {}
-                            }
-                        } else {
-                            // Voice message from CURRENT group:
-                            // 1. Post notification in шторка & Heads-Up over all windows
-                            alertNotificationManager.showUnplayedVoiceNotification(
-                                senderNick = event.senderNick,
-                                roomName = targetRoom,
-                                durationSec = event.durationSec,
-                                filePath = event.fileUrl,
-                                messageId = event.messageId,
-                                isFromOtherRoom = false
-                            )
-
-                            val newVoice = VoiceMessage(
-                                id = event.messageId,
-                                senderNick = event.senderNick,
-                                filePath = event.fileUrl,
-                                durationSec = event.durationSec,
-                                createdAt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-                            )
-                            voiceMessages = listOf(newVoice) + voiceMessages.filter { it.id != event.messageId }
-
-                            when (audioMode) {
-                                AudioMode.SOUND -> {
-                                    val powerManager = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
-                                    val isScreenInteractive = powerManager?.isInteractive ?: true
-                                    val audioPrefs = getSharedPreferences("varta_audio_prefs", android.content.Context.MODE_PRIVATE)
-                                    val muteScreenOff = audioPrefs.getBoolean("mute_screen_off", false)
-
-                                    if (!isScreenInteractive && muteScreenOff) {
-                                        missedVoiceMessages = missedVoiceMessages.filter { it.id != event.messageId } + newVoice
-                                    } else {
-                                        walkieTalkieManager.playLiveVoiceMessage(
-                                            audioUrl = event.fileUrl,
-                                            senderNick = event.senderNick,
-                                            durationSec = event.durationSec,
-                                            messageId = event.messageId
-                                        ) {
-                                            alertNotificationManager.dismissVoiceNotification(event.messageId)
-                                        }
-                                    }
-                                }
-                                AudioMode.VIBRATE -> {
-                                    alertNotificationManager.triggerHapticAlert()
-                                    Toast.makeText(this@MainActivity, "🎙 ${event.senderNick} (" + I18n.audioModeVibrate(appLanguage) + ")", Toast.LENGTH_SHORT).show()
-                                }
-                                AudioMode.SILENT -> {
-                                    Toast.makeText(this@MainActivity, "🎙 ${event.senderNick} (" + I18n.audioModeSilent(appLanguage) + ")", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    }
-                    is TelegramLiveEvent.LiveAlert -> {
-                        val targetRoom = event.roomName.ifBlank { telegramClient.communityLinkOrTag }
-                        alertNotificationManager.triggerFlashAlertIfEnabled(blinks = 4, onMs = 180L, offMs = 120L)
-
-                        if (event.isFromOtherRoom) {
-                            // Hazard alert from ANOTHER group:
-                            alertNotificationManager.showHazardNotification(
-                                alert = event.alert,
-                                roomName = targetRoom,
-                                isFromOtherRoom = true
-                            )
-                            when (audioMode) {
-                                AudioMode.SOUND -> {
-                                    alertNotificationManager.triggerRoomSiren(event.alert.typedCategory)
-                                    alertNotificationManager.triggerHapticAlert(event.alert.typedCategory)
-                                }
-                                AudioMode.VIBRATE -> {
-                                    alertNotificationManager.triggerHapticAlert(event.alert.typedCategory)
-                                }
-                                AudioMode.SILENT -> {}
-                            }
-                        } else {
-                            // Hazard alert from CURRENT group:
-                            alertNotificationManager.showHazardNotification(
-                                alert = event.alert,
-                                roomName = targetRoom,
-                                isFromOtherRoom = false
-                            )
-                            when (audioMode) {
-                                AudioMode.SOUND -> {
-                                    alertNotificationManager.triggerRoomSiren(event.alert.typedCategory)
-                                    alertNotificationManager.triggerHapticAlert(event.alert.typedCategory)
-                                }
-                                AudioMode.VIBRATE -> {
-                                    alertNotificationManager.triggerHapticAlert(event.alert.typedCategory)
-                                }
-                                AudioMode.SILENT -> {
-                                    // Visual alert only
-                                }
-                            }
-                            alerts = listOf(event.alert) + alerts.filter { it.id != event.alert.id }
-                        }
-                    }
-                    is TelegramLiveEvent.LiveAlertResolved -> {
-                        alerts = alerts.filter { it.id != event.alertId }
-                        alertNotificationManager.dismissHazardNotification(event.alertId)
-                    }
-                }
-            }
-        }
 
         when (val state = authState) {
             is TelegramAuthState.Unauthenticated, is TelegramAuthState.CodeRequested, is TelegramAuthState.Error -> {
@@ -570,18 +404,7 @@ class MainActivity : ComponentActivity() {
                     voiceQueueCount = voiceQueueCount,
                     audioMode = audioMode,
                     onToggleAudioMode = {
-                        audioMode = when (audioMode) {
-                            AudioMode.SOUND -> AudioMode.VIBRATE
-                            AudioMode.VIBRATE -> AudioMode.SILENT
-                            AudioMode.SILENT -> AudioMode.SOUND
-                        }
-                        mainPrefs.edit().putString("audio_mode", audioMode.name).apply()
-                        val msg = when (audioMode) {
-                            AudioMode.SOUND -> "🔊 " + I18n.audioModeSound(appLanguage)
-                            AudioMode.VIBRATE -> "📳 " + I18n.audioModeVibrate(appLanguage)
-                            AudioMode.SILENT -> "🔇 " + I18n.audioModeSilent(appLanguage)
-                        }
-                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                        app.toggleAudioMode(appLanguage)
                     },
                     alerts = alerts,
                     voiceMessages = voiceMessages,
@@ -641,7 +464,7 @@ class MainActivity : ComponentActivity() {
                             coroutineScope.launch {
                                 telegramClient.transmitVoice(file, durationSec)
                                     .onSuccess { voiceMsg ->
-                                        voiceMessages = listOf(voiceMsg) + voiceMessages
+                                        app.addVoiceMessage(voiceMsg)
                                     }
                                     .onFailure { err ->
                                         Toast.makeText(this@MainActivity, "Сбой передачи: ${err.message}", Toast.LENGTH_SHORT).show()
@@ -668,7 +491,7 @@ class MainActivity : ComponentActivity() {
                             val alertLng = if (targetLng != 0.0) targetLng else if (userLng != 0.0) userLng else (locationHelper.currentLocation.value?.longitude ?: 30.5234)
                             telegramClient.broadcastAlert(type, alertLat, alertLng, desc, null, durationMinutes, customIcon)
                                 .onSuccess { alert ->
-                                    alerts = listOf(alert) + alerts.filter { it.id != alert.id }
+                                    app.addOrUpdateAlert(alert)
                                     Toast.makeText(this@MainActivity, "Метка объявлена в эфире!", Toast.LENGTH_SHORT).show()
                                 }
                                 .onFailure { err ->
@@ -684,7 +507,7 @@ class MainActivity : ComponentActivity() {
                             val photoToSend = capturedFile ?: currentPhotoFile
                             telegramClient.broadcastAlert(type, alertLat, alertLng, desc, photoToSend, 30, customIcon)
                                 .onSuccess { alert ->
-                                    alerts = listOf(alert) + alerts.filter { it.id != alert.id }
+                                    app.addOrUpdateAlert(alert)
                                     capturedUri = null
                                     capturedFile = null
                                     currentPhotoFile = null
@@ -699,7 +522,7 @@ class MainActivity : ComponentActivity() {
                         coroutineScope.launch {
                             telegramClient.resolveAlert(alert.id)
                                 .onSuccess {
-                                    alerts = alerts.filter { it.id != alert.id }
+                                    app.resolveAlert(alert.id)
                                     Toast.makeText(this@MainActivity, I18n.threatResolvedToast(appLanguage), Toast.LENGTH_SHORT).show()
                                 }
                         }
@@ -838,12 +661,14 @@ class MainActivity : ComponentActivity() {
                     },
                     onLeaveRoom = {
                         telegramClient.leaveRoom()
+                        VartaRadioService.updateNotificationIfRunning(this@MainActivity, "", telegramClient.callSign)
                         Toast.makeText(this@MainActivity, "Вы вышли из канала", Toast.LENGTH_SHORT).show()
                     },
                     onDeleteRoom = {
                         coroutineScope.launch {
                             telegramClient.deleteRoom()
                                 .onSuccess {
+                                    VartaRadioService.updateNotificationIfRunning(this@MainActivity, "", telegramClient.callSign)
                                     Toast.makeText(this@MainActivity, "Канал удалён из сети", Toast.LENGTH_SHORT).show()
                                 }
                                 .onFailure {
@@ -853,25 +678,15 @@ class MainActivity : ComponentActivity() {
                     },
                     onLogOutTelegram = {
                         telegramClient.logout()
+                        VartaRadioService.updateNotificationIfRunning(this@MainActivity, "", telegramClient.callSign)
                         Toast.makeText(this@MainActivity, "Выход из Telegram выполнен", Toast.LENGTH_SHORT).show()
                     },
                     missedVoiceMessages = missedVoiceMessages,
                     onPlayMissedVoices = {
-                        val toPlay = missedVoiceMessages
-                        missedVoiceMessages = emptyList()
-                        toPlay.forEach { vm ->
-                            walkieTalkieManager.playLiveVoiceMessage(
-                                audioUrl = vm.filePath,
-                                senderNick = vm.senderNick,
-                                durationSec = vm.durationSec,
-                                messageId = vm.id
-                            ) {
-                                alertNotificationManager.dismissVoiceNotification(vm.id)
-                            }
-                        }
+                        app.playMissedVoices()
                     },
                     onDismissMissedVoices = {
-                        missedVoiceMessages = emptyList()
+                        app.dismissMissedVoices()
                     }
                 )
             }
@@ -967,9 +782,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        locationHelper.stopLocationUpdates()
-        walkieTalkieManager.stopPlayback()
-        telegramClient.stopLiveCommunityStream()
-        VartaRadioService.stop(this)
+        // Keep VartaRadioService, TelegramClientManager, LocationHelper, and voice reception alive 24/7!
+        // Only stop active UI PTT recording if destroyed mid-hold so the microphone is never left locked.
+        if (walkieTalkieManager.isRecording.value) {
+            walkieTalkieManager.stopRecording { _, _ -> }
+        }
     }
 }
