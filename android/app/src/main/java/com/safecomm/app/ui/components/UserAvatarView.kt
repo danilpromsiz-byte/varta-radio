@@ -221,7 +221,7 @@ fun AvatarSelectionDialog(
 
                 // Presets Grid
                 Text(
-                    text = "Тактические позывные значки (36):",
+                    text = com.safecomm.app.ui.i18n.I18n.tacticalBadgesLabel(currentLanguage),
                     fontSize = 12.sp,
                     color = TelegramTextSecondary,
                     modifier = Modifier.fillMaxWidth()

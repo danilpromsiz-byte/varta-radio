@@ -12,6 +12,8 @@ import com.safecomm.app.data.model.GroupMember
 import com.safecomm.app.data.model.VoiceMessage
 import com.safecomm.app.data.model.UserStatus
 import com.safecomm.app.data.model.RoomHistoryManager
+import com.safecomm.app.ui.i18n.I18n
+import com.safecomm.app.ui.i18n.LanguageManager
 import com.safecomm.app.util.VartaChannelToken
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -98,9 +100,10 @@ class TelegramClientManager(private val context: Context) {
 
     var callSign: String
         get() {
+            val lang = LanguageManager.getLanguage(context)
             val saved = prefs.getString("call_sign", null)
-            if (!saved.isNullOrBlank()) return saved
-            val generated = "Позывной-" + (100..999).random()
+            if (!saved.isNullOrBlank()) return I18n.localizeDefaultNick(lang, saved)
+            val generated = "${I18n.defaultNickPrefix(lang)}-" + (100..999).random()
             prefs.edit().putString("call_sign", generated).apply()
             return generated
         }

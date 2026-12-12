@@ -23,6 +23,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.safecomm.app.util.BackgroundSettingsHelper
 import com.safecomm.app.data.model.*
 import com.safecomm.app.data.telegram.TdAuthState
 import com.safecomm.app.data.telegram.TelegramAuthState
@@ -243,6 +247,23 @@ class MainActivity : ComponentActivity() {
         val appUpdateManager = remember { app.appUpdateManager }
         val updateStatus by appUpdateManager.updateStatus.collectAsState()
 
+        var isBatteryUnrestricted by remember {
+            mutableStateOf(BackgroundSettingsHelper.isIgnoringBatteryOptimizations(this@MainActivity))
+        }
+        var batteryWarningDismissedThisSession by remember { mutableStateOf(false) }
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    isBatteryUnrestricted = BackgroundSettingsHelper.isIgnoringBatteryOptimizations(this@MainActivity)
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
+        }
+
         if (showLanguagePrompt) {
             LanguageSelectionDialog(
                 currentLanguage = appLanguage,
@@ -251,6 +272,50 @@ class MainActivity : ComponentActivity() {
                     appLanguage = chosen
                     showLanguagePrompt = false
                 }
+            )
+        } else if (!isBatteryUnrestricted && !batteryWarningDismissedThisSession) {
+            AlertDialog(
+                onDismissRequest = { batteryWarningDismissedThisSession = true },
+                title = {
+                    Text(
+                        text = I18n.startupBatteryWarningTitle(appLanguage),
+                        color = AlertMilitaryYellow,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = I18n.startupBatteryWarningBody(appLanguage),
+                        color = TelegramTextPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            BackgroundSettingsHelper.openBatteryUnrestrictedSettings(this@MainActivity)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = AlertFireOrange)
+                    ) {
+                        Text(
+                            text = I18n.disableBatteryOptBtn(appLanguage),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 12.sp
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { batteryWarningDismissedThisSession = true }) {
+                        Text(
+                            text = I18n.gotItBtn(appLanguage),
+                            color = TelegramTextSecondary
+                        )
+                    }
+                },
+                containerColor = TelegramDarkSurface
             )
         }
 
@@ -306,7 +371,11 @@ class MainActivity : ComponentActivity() {
                 // Screen 1: Official Telegram MTProto Login & Closed Channel Setup
                 AuthCommunityScreen(
                     tdAuthState = tdAuthState,
-                    currentCallSign = telegramClient.callSign,
+                    currentCallSign = currentCallSign,
+                    onCallSignChange = { newNick ->
+                        telegramClient.callSign = newNick
+                        currentCallSign = telegramClient.callSign
+                    },
                     currentAvatar = telegramClient.userAvatar,
                     initialCommunity = telegramClient.communityLinkOrTag,
                     initialPassword = telegramClient.communityPassword,
@@ -315,6 +384,7 @@ class MainActivity : ComponentActivity() {
                     onLanguageChange = { lang ->
                         LanguageManager.setLanguage(this@MainActivity, lang)
                         appLanguage = lang
+                        currentCallSign = telegramClient.callSign
                     },
                     appVersion = BuildConfig.VERSION_NAME,
                     isUpdateAvailable = false,
@@ -600,6 +670,7 @@ class MainActivity : ComponentActivity() {
                     onLanguageChange = { lang ->
                         LanguageManager.setLanguage(this@MainActivity, lang)
                         appLanguage = lang
+                        currentCallSign = telegramClient.callSign
                     },
                     initialAutoDeleteEnabled = (currentDescriptor?.autoDeleteTtl ?: 86400) > 0,
                     initialTelegramBridgeEnabled = currentDescriptor?.telegramBridgeEnabled ?: false,

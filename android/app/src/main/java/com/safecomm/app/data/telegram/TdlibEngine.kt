@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
+import com.safecomm.app.ui.i18n.I18n
 import com.safecomm.app.util.VartaChannelToken
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -273,7 +274,7 @@ class TdlibEngine(private val context: Context) : Client.ResultHandler {
                     systemLanguageCode = "ru"
                     deviceModel = "Android"
                     systemVersion = Build.VERSION.RELEASE
-                    applicationVersion = "1.2.19"
+                    applicationVersion = "1.2.21"
                 }
                 client?.send(params, this)
             }
@@ -668,7 +669,7 @@ class TdlibEngine(private val context: Context) : Client.ResultHandler {
 
             val alertText = buildString {
                 append("📍 МЕТКА: $type\n")
-                append("👤 Позывной: $callSign\n")
+                append("👤 ${I18n.alertNickLabel(context)}: $callSign\n")
                 if (desc.isNotBlank()) append("📝 Описание: $desc\n")
                 if (lat != 0.0 && lng != 0.0) {
                     append("🗺 Координаты: ${"%.5f".format(lat)}, ${"%.5f".format(lng)}")
@@ -687,7 +688,7 @@ class TdlibEngine(private val context: Context) : Client.ResultHandler {
                     this.venue = TdApi.Venue().apply {
                         this.location = TdApi.Location(lat, lng, 0.0)
                         this.title = "📍 МЕТКА: $type"
-                        this.address = if (desc.isNotBlank()) "$desc • Позывной: $callSign" else "Позывной: $callSign"
+                        this.address = if (desc.isNotBlank()) "$desc • ${I18n.alertNickLabel(context)}: $callSign" else "${I18n.alertNickLabel(context)}: $callSign"
                         this.provider = "Varta GO"
                     }
                 }

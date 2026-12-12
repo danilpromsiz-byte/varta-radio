@@ -52,6 +52,7 @@ import org.drinkless.tdlib.TdApi
 fun AuthCommunityScreen(
     tdAuthState: TdAuthState,
     currentCallSign: String,
+    onCallSignChange: (String) -> Unit = {},
     currentAvatar: String = "shield",
     initialCommunity: String,
     initialPassword: String,
@@ -83,7 +84,21 @@ fun AuthCommunityScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    var callSign by remember { mutableStateOf(currentCallSign.ifBlank { "Позывной-" + (100..999).random() }) }
+    var callSign by remember {
+        mutableStateOf(
+            if (currentCallSign.isNotBlank()) {
+                I18n.localizeDefaultNick(currentLanguage, currentCallSign)
+            } else {
+                "${I18n.defaultNickPrefix(currentLanguage)}-" + (100..999).random()
+            }
+        )
+    }
+    LaunchedEffect(currentLanguage) {
+        val localized = I18n.localizeDefaultNick(currentLanguage, callSign)
+        if (localized != callSign) {
+            callSign = localized
+        }
+    }
     var userAvatar by remember { mutableStateOf(currentAvatar) }
     var showAvatarPicker by remember { mutableStateOf(false) }
 
@@ -250,7 +265,10 @@ fun AuthCommunityScreen(
 
                 OutlinedTextField(
                     value = callSign,
-                    onValueChange = { callSign = it },
+                    onValueChange = {
+                        callSign = it
+                        if (it.isNotBlank()) onCallSignChange(it)
+                    },
                     label = { Text(I18n.callSignFieldLabel(currentLanguage), color = TelegramTextSecondary, fontSize = 12.sp) },
                     placeholder = { Text(I18n.callSignFieldPlaceholder(currentLanguage), color = TelegramTextSecondary) },
                     singleLine = true,
@@ -483,6 +501,7 @@ fun AuthCommunityScreen(
                                 return@Button
                             }
 
+                            onCallSignChange(callSign.trim())
                             onSmartConnect(
                                 channelNameInput.trim(),
                                 groupPassword.trim(),
@@ -674,6 +693,7 @@ fun AuthCommunityScreen(
                                 return@Button
                             }
 
+                            onCallSignChange(callSign.trim())
                             onSmartConnect(
                                 channelNameInput.trim(),
                                 groupPassword.trim(),
@@ -902,7 +922,7 @@ fun AuthCommunityScreen(
                                             Button(
                                                 onClick = {
                                                     if (callSign.isBlank()) {
-                                                        Toast.makeText(context, "Укажите ваш позывной", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, I18n.callSignRequiredToast(currentLanguage), Toast.LENGTH_SHORT).show()
                                                     } else if (item.savedPassword.isBlank()) {
                                                         channelNameInput = item.roomName
                                                         groupPassword = ""
@@ -912,6 +932,7 @@ fun AuthCommunityScreen(
                                                         channelNameInput = item.roomName
                                                         groupPassword = item.savedPassword
                                                         selectedTab = 0
+                                                        onCallSignChange(callSign.trim())
                                                         onSmartConnect(item.roomName, item.savedPassword, false, true, false)
                                                     }
                                                 },

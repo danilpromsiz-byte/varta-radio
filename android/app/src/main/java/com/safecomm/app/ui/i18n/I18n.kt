@@ -69,8 +69,28 @@ object I18n {
     )
     fun selectLanguageSubtitle(c: Context) = selectLanguageSubtitle(LanguageManager.getLanguage(c))
 
+    fun defaultNickPrefix(lang: AppLanguage) = t(lang, "Ник", "Нік", "Nick")
+    fun defaultNickPrefix(c: Context) = defaultNickPrefix(LanguageManager.getLanguage(c))
+
+    private val defaultNickRegex = Regex("^(?:Позывной|Позивний|Callsign|Ник|Нік|Nick)-(\\d+)$")
+    fun localizeDefaultNick(lang: AppLanguage, value: String): String {
+        val match = defaultNickRegex.find(value.trim())
+        return if (match != null) "${defaultNickPrefix(lang)}-${match.groupValues[1]}" else value
+    }
+
+    fun alertNickLabel(lang: AppLanguage) = t(lang, "Ник", "Нік", "Nick")
+    fun alertNickLabel(c: Context) = alertNickLabel(LanguageManager.getLanguage(c))
+
+    fun tacticalBadgesLabel(lang: AppLanguage) = t(
+        lang,
+        "Тактические значки (36):",
+        "Тактичні значки (36):",
+        "Tactical Badges (36):"
+    )
+    fun tacticalBadgesLabel(c: Context) = tacticalBadgesLabel(LanguageManager.getLanguage(c))
+
     // --- Auth & Community Screen (Complete Trilingual) ---
-    fun callSignFieldLabel(lang: AppLanguage) = t(lang, "Ваш позывной в эфире *", "Ваш позивний в ефірі *", "Your Callsign in Air *")
+    fun callSignFieldLabel(lang: AppLanguage) = t(lang, "Ваш ник *", "Ваш нік *", "Your Nick *")
     fun callSignFieldLabel(c: Context) = callSignFieldLabel(LanguageManager.getLanguage(c))
     fun callSignFieldPlaceholder(lang: AppLanguage) = t(lang, "Комбат, Дозор-1...", "Комбат, Дозор-1...", "Falcon, Ranger-1...")
     fun callSignFieldPlaceholder(c: Context) = callSignFieldPlaceholder(LanguageManager.getLanguage(c))
@@ -226,7 +246,7 @@ object I18n {
     fun telegramConfirmBtn(lang: AppLanguage) = t(lang, "Войти", "Увійти", "Sign In")
     fun telegramConfirmBtn(c: Context) = telegramConfirmBtn(LanguageManager.getLanguage(c))
 
-    fun callSignRequiredToast(lang: AppLanguage) = t(lang, "Укажите ваш позывной", "Вкажіть ваш позивний", "Enter your callsign")
+    fun callSignRequiredToast(lang: AppLanguage) = t(lang, "Укажите ваш ник", "Вкажіть ваш нік", "Enter your nick")
     fun callSignRequiredToast(c: Context) = callSignRequiredToast(LanguageManager.getLanguage(c))
 
     fun roomNameRequiredToast(lang: AppLanguage) = t(lang, "Укажите номер или название канала", "Вкажіть номер або назву каналу", "Enter channel name or number")
@@ -319,6 +339,21 @@ object I18n {
     fun disableBatteryOptBtn(c: Context) = disableBatteryOptBtn(LanguageManager.getLanguage(c))
     fun autostartSettingsBtn(lang: AppLanguage) = t(lang, "🚀 Автозапуск (Xiaomi/OEM)", "🚀 Автозапуск (Xiaomi/OEM)", "🚀 System Auto-Start")
     fun autostartSettingsBtn(c: Context) = autostartSettingsBtn(LanguageManager.getLanguage(c))
+
+    fun startupBatteryWarningTitle(lang: AppLanguage) = t(
+        lang,
+        "🔋 Важно для работы в фоне",
+        "🔋 Важливо для роботи у фоні",
+        "🔋 Important Background Setup"
+    )
+    fun startupBatteryWarningTitle(c: Context) = startupBatteryWarningTitle(LanguageManager.getLanguage(c))
+    fun startupBatteryWarningBody(lang: AppLanguage) = t(
+        lang,
+        "Важно для тестов на реальных телефонах (особенно Xiaomi/Samsung/Android 15+): после первого запуска зайдите в Настройки ➔ Работа в фоне и автозапуск и переведите приложение в режим «Без ограничений» — это гарантирует, что прошивка телефона не заблокирует автостарт службы после перезагрузки.",
+        "Важливо для тестів на реальних телефонах (особливо Xiaomi/Samsung/Android 15+): після першого запуску зайдіть у Налаштування ➔ Робота у фоні та автозапуск і переведіть застосунок у режим «Без обмежень» — це гарантує, що прошивка телефону не заблокує автостарт служби після перезавантаження.",
+        "Important for real-device usage (especially Xiaomi/Samsung/Android 15+): after the first launch, go to Settings ➔ Background & Auto-Start and switch the app to \"Unrestricted\" battery mode — this ensures your phone firmware will not block service auto-start after reboot."
+    )
+    fun startupBatteryWarningBody(c: Context) = startupBatteryWarningBody(LanguageManager.getLanguage(c))
 
     fun missedVoicesBannerTitle(lang: AppLanguage, count: Int) = t(lang, "Пропущено сообщений: $count", "Пропущено повідомлень: $count", "Missed messages: $count")
     fun missedVoicesBannerTitle(c: Context, count: Int) = missedVoicesBannerTitle(LanguageManager.getLanguage(c), count)
@@ -963,14 +998,14 @@ Varta GO is a civilian Push-to-Talk (PTT) walkie-talkie and community safety ale
     fun userStatusAfk(lang: AppLanguage) = t(lang, "Отошёл (АФК)", "Відійшов (АФК)", "AFK")
     fun userStatusAfk(c: Context) = userStatusAfk(LanguageManager.getLanguage(c))
 
-    // --- Callsign Editing ---
-    fun editCallsignTitle(lang: AppLanguage) = t(lang, "Сменить позывной", "Змінити позивний", "Change Callsign")
+    // --- Nick Editing ---
+    fun editCallsignTitle(lang: AppLanguage) = t(lang, "Сменить ник", "Змінити нік", "Change Nick")
     fun editCallsignTitle(c: Context) = editCallsignTitle(LanguageManager.getLanguage(c))
 
-    fun editCallsignPrompt(lang: AppLanguage) = t(lang, "Введите ваш новый позывной в эфире:", "Введіть ваш новий позивний в ефірі:", "Enter your new callsign:")
+    fun editCallsignPrompt(lang: AppLanguage) = t(lang, "Введите новый ник:", "Введіть новий нік:", "Enter new nick:")
     fun editCallsignPrompt(c: Context) = editCallsignPrompt(LanguageManager.getLanguage(c))
 
-    fun callsignSavedToast(lang: AppLanguage) = t(lang, "Позывной успешно обновлён", "Позивний успішно оновлено", "Callsign updated successfully")
+    fun callsignSavedToast(lang: AppLanguage) = t(lang, "Ник успешно обновлён", "Нік успішно оновлено", "Nick updated successfully")
     fun callsignSavedToast(c: Context) = callsignSavedToast(LanguageManager.getLanguage(c))
 
     // --- Audio Queue & Speaking ---

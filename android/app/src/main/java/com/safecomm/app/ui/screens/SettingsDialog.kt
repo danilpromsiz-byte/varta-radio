@@ -1,16 +1,11 @@
 package com.safecomm.app.ui.screens
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
 import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.safecomm.app.util.BackgroundSettingsHelper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,13 +90,13 @@ fun SettingsDialog(
     var isAutoCheckUpdates by remember { mutableStateOf(updatePrefs.getBoolean("auto_check_updates", true)) }
 
     var isBatteryUnrestricted by remember {
-        mutableStateOf(isIgnoringBatteryOptimizations(context))
+        mutableStateOf(BackgroundSettingsHelper.isIgnoringBatteryOptimizations(context))
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                isBatteryUnrestricted = isIgnoringBatteryOptimizations(context)
+                isBatteryUnrestricted = BackgroundSettingsHelper.isIgnoringBatteryOptimizations(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -696,7 +691,7 @@ fun SettingsDialog(
                         Spacer(modifier = Modifier.height(10.dp))
                         if (!isBatteryUnrestricted) {
                             Button(
-                                onClick = { openBatteryUnrestrictedSettings(context) },
+                                onClick = { BackgroundSettingsHelper.openBatteryUnrestrictedSettings(context) },
                                 modifier = Modifier.fillMaxWidth().height(40.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = AlertFireOrange)
@@ -711,7 +706,7 @@ fun SettingsDialog(
                             Spacer(modifier = Modifier.height(8.dp))
                         }
                         OutlinedButton(
-                            onClick = { openAutostartOrAppSettings(context) },
+                            onClick = { BackgroundSettingsHelper.openAutostartOrAppSettings(context) },
                             modifier = Modifier.fillMaxWidth().height(38.dp),
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, TelegramBlue.copy(alpha = 0.5f)),
@@ -1143,60 +1138,4 @@ fun SettingsDialog(
             containerColor = TelegramDarkSurface
         )
     }
-}
-
-private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        pm?.isIgnoringBatteryOptimizations(context.packageName) ?: false
-    } else {
-        true
-    }
-}
-
-private fun openBatteryUnrestrictedSettings(context: Context) {
-    val candidates = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        }
-        add(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", context.packageName, null)
-            )
-        )
-    }
-    for (intent in candidates) {
-        try {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            return
-        } catch (_: Exception) {}
-    }
-}
-
-private fun openAutostartOrAppSettings(context: Context) {
-    val oemIntents = listOf(
-        Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-        Intent().setComponent(ComponentName("com.letv.android.letvsafe", "com.letv.android.letvsafe.AutobootManageActivity")),
-        Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
-        Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
-        Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-        Intent().setComponent(ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity")),
-        Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
-        Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
-        Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
-        Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
-        Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity"))
-    )
-    for (intent in oemIntents) {
-        try {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (context.packageManager.resolveActivity(intent, 0) != null) {
-                context.startActivity(intent)
-                return
-            }
-        } catch (_: Exception) {}
-    }
-    openBatteryUnrestrictedSettings(context)
 }

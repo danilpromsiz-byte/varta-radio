@@ -12,8 +12,8 @@ android {
         applicationId = "com.safecomm.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.2.19"
+        versionCode = 41
+        versionName = "1.2.21"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -101,7 +101,7 @@ val copyTargetDirPaths = listOfNotNull(
     rootProject.projectDir.parentFile?.absolutePath,
     rootProject.projectDir.parentFile?.parentFile?.absolutePath
 )
-val aabVersionName = "1.2.19"
+val aabVersionName = "1.2.21"
 
 tasks.register("copyAabToRoot") {
     val bundleDirProvider = layout.buildDirectory.dir("outputs/bundle/release")

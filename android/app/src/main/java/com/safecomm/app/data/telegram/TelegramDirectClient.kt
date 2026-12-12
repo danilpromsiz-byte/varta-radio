@@ -6,6 +6,8 @@ import android.util.Log
 import com.safecomm.app.data.model.Alert
 import com.safecomm.app.data.model.AlertType
 import com.safecomm.app.data.model.VoiceMessage
+import com.safecomm.app.ui.i18n.I18n
+import com.safecomm.app.ui.i18n.LanguageManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -92,9 +94,10 @@ class TelegramDirectClient(private val context: Context) {
 
     var callSign: String
         get() {
+            val lang = LanguageManager.getLanguage(context)
             val saved = prefs.getString("call_sign", null)
-            if (!saved.isNullOrBlank()) return saved
-            val generated = "Позывной-" + (100..999).random()
+            if (!saved.isNullOrBlank()) return I18n.localizeDefaultNick(lang, saved)
+            val generated = "${I18n.defaultNickPrefix(lang)}-" + (100..999).random()
             prefs.edit().putString("call_sign", generated).apply()
             return generated
         }
@@ -348,7 +351,7 @@ class TelegramDirectClient(private val context: Context) {
                 desc = desc,
                 sig = sig
             )
-            val caption = "${type.icon} ТРЕВОГА: ${type.label}\nПозывной: $callSign\n${desc.ifBlank { "Координаты зафиксированы" }}\n#SafeComm:${json.encodeToString(metadata)}"
+            val caption = "${type.icon} ТРЕВОГА: ${type.label}\n${I18n.alertNickLabel(context)}: $callSign\n${desc.ifBlank { "Координаты зафиксированы" }}\n#SafeComm:${json.encodeToString(metadata)}"
 
             val request = if (photoFile != null && photoFile.exists()) {
                 // Send Photo
