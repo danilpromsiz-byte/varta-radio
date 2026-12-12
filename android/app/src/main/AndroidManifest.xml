@@ -19,6 +19,7 @@
     <!-- Camera / Photo Fixation -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <!-- Notifications & Haptics -->
     <uses-permission android:name="android.permission.VIBRATE" />

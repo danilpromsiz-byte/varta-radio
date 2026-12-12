@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -82,6 +84,10 @@ class AlertNotificationManager(private val context: Context) {
     }
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val audioPrefs by lazy { context.getSharedPreferences("varta_audio_prefs", Context.MODE_PRIVATE) }
+    private val cameraManager by lazy { context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager }
+    private val flashLock = Any()
+    private var flashJob: Job? = null
 
     fun checkAndNotify(
         alert: Alert,
@@ -177,6 +183,72 @@ class AlertNotificationManager(private val context: Context) {
             } catch (e: Exception) {
                 Log.e("AlertNotify", "Tone alert failed", e)
             }
+        }
+    }
+
+    /**
+     * Blinks the device camera flash when an incoming message arrives, if enabled in settings.
+     * Safe against devices without flash, camera-in-use conflicts, and overlapping messages.
+     */
+    fun triggerFlashAlertIfEnabled(blinks: Int = 2, onMs: Long = 130L, offMs: Long = 110L) {
+        if (!audioPrefs.getBoolean("flash_on_message", false)) return
+        triggerFlashAlert(blinks = blinks, onMs = onMs, offMs = offMs)
+    }
+
+    fun triggerFlashAlert(blinks: Int = 2, onMs: Long = 130L, offMs: Long = 110L) {
+        val cm = cameraManager ?: return
+        val cameraId = findTorchCameraId(cm) ?: return
+
+        synchronized(flashLock) {
+            val prev = flashJob
+            flashJob = scope.launch {
+                try {
+                    prev?.cancelAndJoin()
+                } catch (_: Exception) {}
+
+                var torchTurnedOn = false
+                try {
+                    val count = blinks.coerceAtLeast(1)
+                    for (index in 0 until count) {
+                        if (!isActive) return@launch
+                        cm.setTorchMode(cameraId, true)
+                        torchTurnedOn = true
+                        delay(onMs)
+                        cm.setTorchMode(cameraId, false)
+                        torchTurnedOn = false
+                        if (index < count - 1) {
+                            delay(offMs)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w("AlertNotify", "Flash alert unavailable: ${e.message}")
+                } finally {
+                    if (torchTurnedOn) {
+                        withContext(NonCancellable) {
+                            try {
+                                cm.setTorchMode(cameraId, false)
+                            } catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun findTorchCameraId(cm: CameraManager): String? {
+        return try {
+            val ids = cm.cameraIdList
+            val backFlashId = ids.firstOrNull { id ->
+                val chars = cm.getCameraCharacteristics(id)
+                val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                val isBack = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+                hasFlash && isBack
+            }
+            backFlashId ?: ids.firstOrNull { id ->
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

@@ -281,6 +281,16 @@ object I18n {
     )
     fun manualPlayScreenOnDesc(c: Context) = manualPlayScreenOnDesc(LanguageManager.getLanguage(c))
 
+    fun flashOnMessageTitle(lang: AppLanguage) = t(lang, "🔦 Вспышка при сообщении", "🔦 Спалах при повідомленні", "🔦 Flash on incoming message")
+    fun flashOnMessageTitle(c: Context) = flashOnMessageTitle(LanguageManager.getLanguage(c))
+    fun flashOnMessageDesc(lang: AppLanguage) = t(
+        lang,
+        "Мигать фонариком телефона при входящем голосе или метке опасности",
+        "Блимати ліхтариком телефону при вхідному голосі або мітці небезпеки",
+        "Blink device flashlight when an incoming voice or hazard alert arrives"
+    )
+    fun flashOnMessageDesc(c: Context) = flashOnMessageDesc(LanguageManager.getLanguage(c))
+
     fun missedVoicesBannerTitle(lang: AppLanguage, count: Int) = t(lang, "Пропущено сообщений: $count", "Пропущено повідомлень: $count", "Missed messages: $count")
     fun missedVoicesBannerTitle(c: Context, count: Int) = missedVoicesBannerTitle(LanguageManager.getLanguage(c), count)
 

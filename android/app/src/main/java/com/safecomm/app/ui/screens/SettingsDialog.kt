@@ -80,6 +80,7 @@ fun SettingsDialog(
     var isVolumeBoostOn by remember { mutableStateOf(audioPrefs.getBoolean("volume_boost", true)) }
     var isMuteScreenOff by remember { mutableStateOf(audioPrefs.getBoolean("mute_screen_off", false)) }
     var isManualPlayScreenOn by remember { mutableStateOf(audioPrefs.getBoolean("manual_play_screen_on", true)) }
+    var isFlashOnMessage by remember { mutableStateOf(audioPrefs.getBoolean("flash_on_message", false)) }
 
     val updatePrefs = remember { context.getSharedPreferences("varta_update_prefs", Context.MODE_PRIVATE) }
     var isAutoCheckUpdates by remember { mutableStateOf(updatePrefs.getBoolean("auto_check_updates", true)) }
@@ -590,6 +591,45 @@ fun SettingsDialog(
                                     )
                                 )
                             }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            color = TelegramDivider.copy(alpha = 0.5f)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = I18n.flashOnMessageTitle(selectedLang),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TelegramTextPrimary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = I18n.flashOnMessageDesc(selectedLang),
+                                    fontSize = 11.sp,
+                                    color = TelegramTextSecondary
+                                )
+                            }
+                            Switch(
+                                checked = isFlashOnMessage,
+                                onCheckedChange = {
+                                    isFlashOnMessage = it
+                                    audioPrefs.edit().putBoolean("flash_on_message", it).apply()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = AlertFireOrange,
+                                    checkedTrackColor = AlertFireOrange.copy(alpha = 0.4f),
+                                    uncheckedThumbColor = TelegramTextSecondary,
+                                    uncheckedTrackColor = TelegramDarkSurface
+                                )
+                            )
                         }
                     }
                 }

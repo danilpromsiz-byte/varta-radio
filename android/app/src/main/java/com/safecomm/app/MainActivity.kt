@@ -346,6 +346,7 @@ class MainActivity : ComponentActivity() {
                     }
                     is TelegramLiveEvent.LiveVoice -> {
                         val targetRoom = event.roomName.ifBlank { telegramClient.communityLinkOrTag }
+                        alertNotificationManager.triggerFlashAlertIfEnabled(blinks = 2)
 
                         if (event.isFromOtherRoom) {
                             // Unplayed voice message from ANOTHER group:
@@ -417,6 +418,7 @@ class MainActivity : ComponentActivity() {
                     }
                     is TelegramLiveEvent.LiveAlert -> {
                         val targetRoom = event.roomName.ifBlank { telegramClient.communityLinkOrTag }
+                        alertNotificationManager.triggerFlashAlertIfEnabled(blinks = 4, onMs = 180L, offMs = 120L)
 
                         if (event.isFromOtherRoom) {
                             // Hazard alert from ANOTHER group:
