@@ -99,6 +99,10 @@ fun MainHubScreen(
     missedVoiceMessages: List<VoiceMessage> = emptyList(),
     onPlayMissedVoices: () -> Unit = {},
     onDismissMissedVoices: () -> Unit = {},
+    isKeepInMemory: Boolean = false,
+    onToggleKeepInMemory: (Boolean) -> Unit = {},
+    isRadioOnlyMode: Boolean = false,
+    onToggleRadioOnlyMode: (Boolean) -> Unit = {},
     onHapticTick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -115,6 +119,11 @@ fun MainHubScreen(
 
     // Map Location Picking for Danger/Photo Alerts
     var isPickingLocationOnMap by remember { mutableStateOf(false) }
+    LaunchedEffect(isRadioOnlyMode) {
+        if (isRadioOnlyMode) {
+            isPickingLocationOnMap = false
+        }
+    }
     var customAlertLat by remember { mutableDoubleStateOf(0.0) }
     var customAlertLng by remember { mutableDoubleStateOf(0.0) }
     var pendingDialogType by remember { mutableStateOf<String?>(null) }
@@ -142,39 +151,42 @@ fun MainHubScreen(
             .fillMaxSize()
             .background(TelegramDarkBg)
     ) {
-        // --- 1. BASE FULLSCREEN NATIVE OSM MAP ---
-        OsmMapView(
-            userLat = userLat,
-            userLng = userLng,
-            alerts = alerts,
-            onAlertClick = { selectedAlertForDetail = it },
-            onMapLongClick = { lat, lng ->
-                onHapticTick()
-                customAlertLat = lat
-                customAlertLng = lng
-                showDangerDialog = true
-            },
-            isPickingLocation = isPickingLocationOnMap,
-            initialPickLat = if (customAlertLat != 0.0) customAlertLat else userLat,
-            initialPickLng = if (customAlertLng != 0.0) customAlertLng else userLng,
-            onLocationConfirmed = { lat, lng ->
-                customAlertLat = lat
-                customAlertLng = lng
-                isPickingLocationOnMap = false
-                if (pendingDialogType == "PHOTO") showPhotoDialog = true else showDangerDialog = true
-                pendingDialogType = null
-            },
-            onCancelPickLocation = {
-                isPickingLocationOnMap = false
-                if (pendingDialogType == "PHOTO") showPhotoDialog = true else showDangerDialog = true
-                pendingDialogType = null
-            },
-            currentLanguage = currentLanguage,
-            modifier = Modifier.fillMaxSize()
-        )
+        // --- 1. BASE FULLSCREEN NATIVE OSM MAP (hidden in Radio-Only simplified mode) ---
+        if (!isRadioOnlyMode) {
+            OsmMapView(
+                userLat = userLat,
+                userLng = userLng,
+                alerts = alerts,
+                onAlertClick = { selectedAlertForDetail = it },
+                onMapLongClick = { lat, lng ->
+                    onHapticTick()
+                    customAlertLat = lat
+                    customAlertLng = lng
+                    showDangerDialog = true
+                },
+                isPickingLocation = isPickingLocationOnMap,
+                initialPickLat = if (customAlertLat != 0.0) customAlertLat else userLat,
+                initialPickLng = if (customAlertLng != 0.0) customAlertLng else userLng,
+                onLocationConfirmed = { lat, lng ->
+                    customAlertLat = lat
+                    customAlertLng = lng
+                    isPickingLocationOnMap = false
+                    if (pendingDialogType == "PHOTO") showPhotoDialog = true else showDangerDialog = true
+                    pendingDialogType = null
+                },
+                onCancelPickLocation = {
+                    isPickingLocationOnMap = false
+                    if (pendingDialogType == "PHOTO") showPhotoDialog = true else showDangerDialog = true
+                    pendingDialogType = null
+                },
+                currentLanguage = currentLanguage,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         // --- 2. FLOATING BANNERS (Active Alerts & Missed Voices) ---
-        if (!isPickingLocationOnMap && (alerts.isNotEmpty() || missedVoiceMessages.isNotEmpty())) {
+        val showAlertsBanner = !isRadioOnlyMode && alerts.isNotEmpty()
+        if (!isPickingLocationOnMap && (showAlertsBanner || missedVoiceMessages.isNotEmpty())) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -183,7 +195,7 @@ fun MainHubScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (alerts.isNotEmpty()) {
+                if (showAlertsBanner) {
                     ActiveAlertsBanner(
                         alerts = alerts,
                         userLat = userLat,
@@ -416,16 +428,21 @@ fun MainHubScreen(
         }
     }
 
-    // --- 4. BOTTOM FLOATING WAZE OPERATIONAL DOCK ---
+    // --- 4. BOTTOM / CENTERED FLOATING WAZE OPERATIONAL DOCK ---
         if (!isPickingLocationOnMap) {
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(if (isRadioOnlyMode) Alignment.Center else Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = if (isRadioOnlyMode) 80.dp else 0.dp,
+                        bottom = if (isRadioOnlyMode) 16.dp else 28.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(if (isRadioOnlyMode) 18.dp else 10.dp)
             ) {
                 // Speaker HUD Floating Capsule
                 Surface(
@@ -531,7 +548,8 @@ fun MainHubScreen(
                     },
                     currentLanguage = currentLanguage,
                     audioMode = audioMode,
-                    onToggleAudioMode = onToggleAudioMode
+                    onToggleAudioMode = onToggleAudioMode,
+                    radioOnlyMode = isRadioOnlyMode
                 )
             }
         }
@@ -762,6 +780,10 @@ fun MainHubScreen(
             onLeaveRoom = onLeaveRoom,
             onDeleteRoom = onDeleteRoom,
             onLogOutTelegram = onLogOutTelegram,
+            isKeepInMemory = isKeepInMemory,
+            onToggleKeepInMemory = onToggleKeepInMemory,
+            isRadioOnlyMode = isRadioOnlyMode,
+            onToggleRadioOnlyMode = onToggleRadioOnlyMode,
             onDismiss = { showSettingsDialog = false }
         )
     }

@@ -340,6 +340,41 @@ object I18n {
     fun autostartSettingsBtn(lang: AppLanguage) = t(lang, "🚀 Автозапуск (Xiaomi/OEM)", "🚀 Автозапуск (Xiaomi/OEM)", "🚀 System Auto-Start")
     fun autostartSettingsBtn(c: Context) = autostartSettingsBtn(LanguageManager.getLanguage(c))
 
+    fun keepInMemoryCheckboxTitle(lang: AppLanguage) = t(
+        lang,
+        "Не выгружать из памяти",
+        "Не вивантажувати з пам'яті",
+        "Keep active in memory"
+    )
+    fun keepInMemoryCheckboxTitle(c: Context) = keepInMemoryCheckboxTitle(LanguageManager.getLanguage(c))
+
+    fun keepInMemoryBatteryWarning(lang: AppLanguage) = t(
+        lang,
+        "⚠️ Внимание: сильно расходует заряд батареи! Удерживает рацию активной в фоне 24/7 и запускает её после перезагрузки телефона.",
+        "⚠️ Увага: сильно витрачає заряд батареї! Утримує рацію активною у фоні 24/7 та запускає її після перезавантаження телефону.",
+        "⚠️ Warning: drains battery faster! Keeps the radio active 24/7 in background and auto-starts after device reboot."
+    )
+    fun keepInMemoryBatteryWarning(c: Context) = keepInMemoryBatteryWarning(LanguageManager.getLanguage(c))
+
+    fun interfaceSection(lang: AppLanguage) = t(lang, "Интерфейс", "Інтерфейс", "Interface")
+    fun interfaceSection(c: Context) = interfaceSection(LanguageManager.getLanguage(c))
+
+    fun radioOnlyModeTitle(lang: AppLanguage) = t(
+        lang,
+        "📻 Только рация (без карты)",
+        "📻 Тільки рація (без карти)",
+        "📻 Radio only (no map)"
+    )
+    fun radioOnlyModeTitle(c: Context) = radioOnlyModeTitle(LanguageManager.getLanguage(c))
+
+    fun radioOnlyModeDesc(lang: AppLanguage) = t(
+        lang,
+        "Упрощённый режим: скрывает карту, метки и отключает фоновый GPS для экономии заряда",
+        "Спрощений режим: приховує карту, мітки та вимикає фоновий GPS для економії заряду",
+        "Simplified UI: hides map, hazard markers, and disables continuous GPS to save battery"
+    )
+    fun radioOnlyModeDesc(c: Context) = radioOnlyModeDesc(LanguageManager.getLanguage(c))
+
     fun startupBatteryWarningTitle(lang: AppLanguage) = t(
         lang,
         "🔋 Важно для работы в фоне",

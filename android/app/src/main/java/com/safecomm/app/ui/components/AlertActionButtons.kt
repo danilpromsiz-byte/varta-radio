@@ -44,7 +44,8 @@ fun AlertActionButtons(
     modifier: Modifier = Modifier,
     currentLanguage: AppLanguage = AppLanguage.EN,
     audioMode: AudioMode = AudioMode.SOUND,
-    onToggleAudioMode: () -> Unit = {}
+    onToggleAudioMode: () -> Unit = {},
+    radioOnlyMode: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -134,6 +135,7 @@ fun AlertActionButtons(
         // =========================================================================
         // 2. ⚠️ WAZE-STYLE DANGER/HAZARD ALERT BUTTON (МЕТКА)
         // =========================================================================
+        if (!radioOnlyMode) {
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -229,6 +231,7 @@ fun AlertActionButtons(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
         }
     }
 }

@@ -75,6 +75,10 @@ fun SettingsDialog(
     onLeaveRoom: () -> Unit = {},
     onDeleteRoom: (() -> Unit)? = null,
     onLogOutTelegram: () -> Unit = {},
+    isKeepInMemory: Boolean = false,
+    onToggleKeepInMemory: (Boolean) -> Unit = {},
+    isRadioOnlyMode: Boolean = false,
+    onToggleRadioOnlyMode: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -84,6 +88,8 @@ fun SettingsDialog(
     var isMuteScreenOff by remember { mutableStateOf(audioPrefs.getBoolean("mute_screen_off", false)) }
     var isManualPlayScreenOn by remember { mutableStateOf(audioPrefs.getBoolean("manual_play_screen_on", true)) }
     var isFlashOnMessage by remember { mutableStateOf(audioPrefs.getBoolean("flash_on_message", false)) }
+    var keepInMemoryChecked by remember(isKeepInMemory) { mutableStateOf(isKeepInMemory) }
+    var radioOnlyChecked by remember(isRadioOnlyMode) { mutableStateOf(isRadioOnlyMode) }
 
     val updatePrefs = remember { context.getSharedPreferences("varta_update_prefs", Context.MODE_PRIVATE) }
     var isAutoCheckUpdates by remember { mutableStateOf(updatePrefs.getBoolean("auto_check_updates", true)) }
@@ -656,7 +662,66 @@ fun SettingsDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // =====================================================================
-                // 3.5 BACKGROUND PERSISTENCE & AUTO-START
+                // 3.4 INTERFACE SIMPLIFICATION (Radio-Only Mode without Map)
+                // =====================================================================
+                Text(
+                    text = "🎛️ ${I18n.interfaceSection(selectedLang)}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TelegramTextPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = TelegramDarkCard),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val next = !radioOnlyChecked
+                                radioOnlyChecked = next
+                                onToggleRadioOnlyMode(next)
+                            }
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = I18n.radioOnlyModeTitle(selectedLang),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TelegramTextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = I18n.radioOnlyModeDesc(selectedLang),
+                                fontSize = 11.sp,
+                                color = TelegramTextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = radioOnlyChecked,
+                            onCheckedChange = {
+                                radioOnlyChecked = it
+                                onToggleRadioOnlyMode(it)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = TelegramBlue,
+                                checkedTrackColor = TelegramBlue.copy(alpha = 0.4f),
+                                uncheckedThumbColor = TelegramTextSecondary,
+                                uncheckedTrackColor = TelegramDarkSurface
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // =====================================================================
+                // 3.5 BACKGROUND PERSISTENCE & AUTO-START (Optional, off by default)
                 // =====================================================================
                 Text(
                     text = "🔋 ${I18n.backgroundSection(selectedLang)}",
@@ -671,51 +736,92 @@ fun SettingsDialog(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = if (isBatteryUnrestricted) {
-                                I18n.backgroundUnrestrictedStatus(selectedLang)
-                            } else {
-                                I18n.backgroundRestrictedStatus(selectedLang)
-                            },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isBatteryUnrestricted) Color(0xFF4CAF50) else AlertMilitaryYellow
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = I18n.backgroundDesc(selectedLang),
-                            fontSize = 11.sp,
-                            color = TelegramTextSecondary
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        if (!isBatteryUnrestricted) {
-                            Button(
-                                onClick = { BackgroundSettingsHelper.openBatteryUnrestrictedSettings(context) },
-                                modifier = Modifier.fillMaxWidth().height(40.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AlertFireOrange)
-                            ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    val next = !keepInMemoryChecked
+                                    keepInMemoryChecked = next
+                                    onToggleKeepInMemory(next)
+                                },
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Checkbox(
+                                checked = keepInMemoryChecked,
+                                onCheckedChange = {
+                                    keepInMemoryChecked = it
+                                    onToggleKeepInMemory(it)
+                                },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = AlertFireOrange,
+                                    uncheckedColor = TelegramTextSecondary,
+                                    checkmarkColor = Color.White
+                                )
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column(modifier = Modifier.weight(1f).padding(top = 10.dp)) {
                                 Text(
-                                    text = I18n.disableBatteryOptBtn(selectedLang),
-                                    fontSize = 12.sp,
+                                    text = I18n.keepInMemoryCheckboxTitle(selectedLang),
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = TelegramTextPrimary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = I18n.keepInMemoryBatteryWarning(selectedLang),
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    color = AlertMilitaryYellow
                                 )
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
                         }
-                        OutlinedButton(
-                            onClick = { BackgroundSettingsHelper.openAutostartOrAppSettings(context) },
-                            modifier = Modifier.fillMaxWidth().height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, TelegramBlue.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TelegramBlue)
-                        ) {
-                            Text(
-                                text = I18n.autostartSettingsBtn(selectedLang),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+
+                        if (keepInMemoryChecked) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                color = TelegramDivider.copy(alpha = 0.5f)
                             )
+                            Text(
+                                text = if (isBatteryUnrestricted) {
+                                    I18n.backgroundUnrestrictedStatus(selectedLang)
+                                } else {
+                                    I18n.backgroundRestrictedStatus(selectedLang)
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isBatteryUnrestricted) Color(0xFF4CAF50) else AlertMilitaryYellow
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            if (!isBatteryUnrestricted) {
+                                Button(
+                                    onClick = { BackgroundSettingsHelper.openBatteryUnrestrictedSettings(context) },
+                                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AlertFireOrange)
+                                ) {
+                                    Text(
+                                        text = I18n.disableBatteryOptBtn(selectedLang),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            OutlinedButton(
+                                onClick = { BackgroundSettingsHelper.openAutostartOrAppSettings(context) },
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, TelegramBlue.copy(alpha = 0.5f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = TelegramBlue)
+                            ) {
+                                Text(
+                                    text = I18n.autostartSettingsBtn(selectedLang),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }

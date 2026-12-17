@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
     private val requestPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true && !app.radioOnlyMode.value) {
             locationHelper.startLocationUpdates()
         }
         if (permissions[Manifest.permission.CAMERA] == true && photoReadyCallback != null) {
@@ -120,17 +120,21 @@ class MainActivity : ComponentActivity() {
         app.ensureRuntimeActive()
 
         checkPermissions()
-        locationHelper.startLocationUpdates()
+        if (!app.radioOnlyMode.value) {
+            locationHelper.startLocationUpdates()
+        }
         handleNotificationIntent(intent)
 
-        try {
-            VartaRadioService.start(
-                this,
-                telegramClient.communityLinkOrTag,
-                telegramClient.callSign
-            )
-        } catch (e: Exception) {
-            Log.w("MainActivity", "Deferred service start in onCreate: ${e.message}")
+        if (SafeCommApplication.isKeepInMemoryEnabled(this)) {
+            try {
+                VartaRadioService.start(
+                    this,
+                    telegramClient.communityLinkOrTag,
+                    telegramClient.callSign
+                )
+            } catch (e: Exception) {
+                Log.w("MainActivity", "Deferred service start in onCreate: ${e.message}")
+            }
         }
 
         setContent {
@@ -247,6 +251,9 @@ class MainActivity : ComponentActivity() {
         val appUpdateManager = remember { app.appUpdateManager }
         val updateStatus by appUpdateManager.updateStatus.collectAsState()
 
+        val isKeepInMemory by app.keepInMemory.collectAsState()
+        val isRadioOnlyMode by app.radioOnlyMode.collectAsState()
+
         var isBatteryUnrestricted by remember {
             mutableStateOf(BackgroundSettingsHelper.isIgnoringBatteryOptimizations(this@MainActivity))
         }
@@ -254,13 +261,32 @@ class MainActivity : ComponentActivity() {
         val lifecycleOwner = LocalLifecycleOwner.current
         DisposableEffect(lifecycleOwner) {
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    isBatteryUnrestricted = BackgroundSettingsHelper.isIgnoringBatteryOptimizations(this@MainActivity)
+                when (event) {
+                    Lifecycle.Event.ON_START -> {
+                        if (!app.radioOnlyMode.value) {
+                            locationHelper.startLocationUpdates()
+                        }
+                    }
+                    Lifecycle.Event.ON_RESUME -> {
+                        isBatteryUnrestricted = BackgroundSettingsHelper.isIgnoringBatteryOptimizations(this@MainActivity)
+                    }
+                    Lifecycle.Event.ON_STOP -> {
+                        locationHelper.stopLocationUpdates()
+                    }
+                    else -> {}
                 }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
             onDispose {
                 lifecycleOwner.lifecycle.removeObserver(observer)
+            }
+        }
+
+        LaunchedEffect(isRadioOnlyMode) {
+            if (isRadioOnlyMode) {
+                locationHelper.stopLocationUpdates()
+            } else {
+                locationHelper.startLocationUpdates()
             }
         }
 
@@ -273,7 +299,7 @@ class MainActivity : ComponentActivity() {
                     showLanguagePrompt = false
                 }
             )
-        } else if (!isBatteryUnrestricted && !batteryWarningDismissedThisSession) {
+        } else if (isKeepInMemory && !isBatteryUnrestricted && !batteryWarningDismissedThisSession) {
             AlertDialog(
                 onDismissRequest = { batteryWarningDismissedThisSession = true },
                 title = {
@@ -430,7 +456,9 @@ class MainActivity : ComponentActivity() {
                                 autoDeleteEnabled = autoDelete,
                                 isCreatingNewRoom = isCreatingNewRoom
                             ).onSuccess { (chatId, inviteLink) ->
-                                VartaRadioService.start(this@MainActivity, channelName, telegramClient.callSign)
+                                if (SafeCommApplication.isKeepInMemoryEnabled(this@MainActivity)) {
+                                    VartaRadioService.start(this@MainActivity, channelName, telegramClient.callSign)
+                                }
                                 Toast.makeText(this@MainActivity, "Подключено к эфиру «$channelName»!", Toast.LENGTH_SHORT).show()
                             }.onFailure { err ->
                                 Toast.makeText(this@MainActivity, "Ошибка входа: ${err.message}", Toast.LENGTH_LONG).show()
@@ -765,6 +793,14 @@ class MainActivity : ComponentActivity() {
                     },
                     onDismissMissedVoices = {
                         app.dismissMissedVoices()
+                    },
+                    isKeepInMemory = isKeepInMemory,
+                    onToggleKeepInMemory = { enabled ->
+                        app.setKeepInMemoryEnabled(enabled)
+                    },
+                    isRadioOnlyMode = isRadioOnlyMode,
+                    onToggleRadioOnlyMode = { enabled ->
+                        app.setRadioOnlyMode(enabled)
                     }
                 )
             }
@@ -860,10 +896,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Keep VartaRadioService, TelegramClientManager, LocationHelper, and voice reception alive 24/7!
-        // Only stop active UI PTT recording if destroyed mid-hold so the microphone is never left locked.
         if (walkieTalkieManager.isRecording.value) {
             walkieTalkieManager.stopRecording { _, _ -> }
+        }
+        if (!isChangingConfigurations && !SafeCommApplication.isKeepInMemoryEnabled(this)) {
+            locationHelper.stopLocationUpdates()
+            walkieTalkieManager.stopPlayback()
+            telegramClient.stopLiveCommunityStream()
+            VartaRadioService.stop(this)
         }
     }
 }

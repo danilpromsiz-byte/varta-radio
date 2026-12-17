@@ -33,8 +33,10 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         Log.d(TAG, "Received broadcast: $action")
 
-        if (!SafeCommApplication.hasAppLaunchedBefore(context)) {
-            Log.d(TAG, "App has not been launched by user yet; skipping auto-start")
+        if (!SafeCommApplication.hasAppLaunchedBefore(context) ||
+            !SafeCommApplication.isKeepInMemoryEnabled(context)
+        ) {
+            Log.d(TAG, "Keep-in-memory disabled or app never launched; skipping auto-start")
             return
         }
 

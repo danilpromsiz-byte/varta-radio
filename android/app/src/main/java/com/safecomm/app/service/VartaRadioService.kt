@@ -29,6 +29,7 @@ class VartaRadioService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    @Volatile private var stoppedExplicitly = false
 
     companion object {
         private const val TAG = "VartaService"
@@ -140,12 +141,21 @@ class VartaRadioService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            stoppedExplicitly = true
             isRunning = false
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
 
+        if (!SafeCommApplication.isKeepInMemoryEnabled(this)) {
+            stoppedExplicitly = true
+            isRunning = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        stoppedExplicitly = false
         isRunning = true
         val app = SafeCommApplication.from(this)
         app.ensureRuntimeActive()
@@ -172,16 +182,24 @@ class VartaRadioService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        if (SafeCommApplication.hasAppLaunchedBefore(this)) {
+        if (!stoppedExplicitly &&
+            SafeCommApplication.hasAppLaunchedBefore(this) &&
+            SafeCommApplication.isKeepInMemoryEnabled(this)
+        ) {
             Log.d(TAG, "App task swiped away — scheduling service persistence watchdog")
             scheduleWatchdogRestart(this, 1000L)
+        } else {
+            stopSelf()
         }
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         super.onTimeout(startId, fgsType)
         Log.w(TAG, "Foreground service timeout reached for type=$fgsType; rescheduling...")
-        if (SafeCommApplication.hasAppLaunchedBefore(this)) {
+        if (!stoppedExplicitly &&
+            SafeCommApplication.hasAppLaunchedBefore(this) &&
+            SafeCommApplication.isKeepInMemoryEnabled(this)
+        ) {
             scheduleWatchdogRestart(this, 1500L)
         }
         stopSelf()
@@ -243,7 +261,10 @@ class VartaRadioService : Service() {
         isRunning = false
         super.onDestroy()
         releaseLocks()
-        if (SafeCommApplication.hasAppLaunchedBefore(this)) {
+        if (!stoppedExplicitly &&
+            SafeCommApplication.hasAppLaunchedBefore(this) &&
+            SafeCommApplication.isKeepInMemoryEnabled(this)
+        ) {
             scheduleWatchdogRestart(this, 2000L)
         }
         Log.d(TAG, "VartaRadioService destroyed")

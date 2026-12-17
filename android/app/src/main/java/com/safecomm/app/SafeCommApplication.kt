@@ -62,6 +62,12 @@ class SafeCommApplication : Application() {
     private val _audioMode = MutableStateFlow(AudioMode.SOUND)
     val audioMode: StateFlow<AudioMode> = _audioMode.asStateFlow()
 
+    private val _keepInMemory = MutableStateFlow(false)
+    val keepInMemory: StateFlow<Boolean> = _keepInMemory.asStateFlow()
+
+    private val _radioOnlyMode = MutableStateFlow(false)
+    val radioOnlyMode: StateFlow<Boolean> = _radioOnlyMode.asStateFlow()
+
     @Volatile private var runtimeStarted = false
     @Volatile private var screenReceiverRegistered = false
     private val runtimeLock = Any()
@@ -72,6 +78,8 @@ class SafeCommApplication : Application() {
         private const val BOOT_PREFS = "varta_boot_prefs"
         private const val KEY_HAS_LAUNCHED = "app_has_launched"
         private const val KEY_AUDIO_MODE = "audio_mode"
+        private const val KEY_KEEP_IN_MEMORY = "keep_in_memory"
+        private const val KEY_RADIO_ONLY_MODE = "radio_only_mode"
 
         fun from(context: Context): SafeCommApplication {
             return context.applicationContext as SafeCommApplication
@@ -84,6 +92,23 @@ class SafeCommApplication : Application() {
             } else {
                 true
             }
+        }
+
+        fun isKeepInMemoryEnabled(context: Context): Boolean {
+            try {
+                if (isUserUnlocked(context)) {
+                    return context.getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
+                        .getBoolean(KEY_KEEP_IN_MEMORY, false)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    return context.createDeviceProtectedStorageContext()
+                        .getSharedPreferences(BOOT_PREFS, Context.MODE_PRIVATE)
+                        .getBoolean(KEY_KEEP_IN_MEMORY, false)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "isKeepInMemoryEnabled check failed: ${e.message}")
+            }
+            return false
         }
 
         fun hasAppLaunchedBefore(context: Context): Boolean {
@@ -118,7 +143,7 @@ class SafeCommApplication : Application() {
         super.onCreate()
         if (isUserUnlocked(this)) {
             initUserUnlockedComponents()
-            if (hasAppLaunchedBefore(this)) {
+            if (hasAppLaunchedBefore(this) && isKeepInMemoryEnabled(this)) {
                 markAppLaunched()
                 ensureRuntimeActive()
                 try {
@@ -151,7 +176,66 @@ class SafeCommApplication : Application() {
             } catch (_: Exception) {
                 AudioMode.SOUND
             }
+            _keepInMemory.value = mainPrefs.getBoolean(KEY_KEEP_IN_MEMORY, false)
+            _radioOnlyMode.value = mainPrefs.getBoolean(KEY_RADIO_ONLY_MODE, false)
         } catch (_: Exception) {}
+    }
+
+    fun setKeepInMemoryEnabled(enabled: Boolean) {
+        _keepInMemory.value = enabled
+        try {
+            if (isUserUnlocked(this)) {
+                getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_KEEP_IN_MEMORY, enabled)
+                    .apply()
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                createDeviceProtectedStorageContext()
+                    .getSharedPreferences(BOOT_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_KEEP_IN_MEMORY, enabled)
+                    .apply()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to persist keep_in_memory: ${e.message}")
+        }
+
+        if (enabled) {
+            ensureRuntimeActive()
+            try {
+                VartaRadioService.start(
+                    this,
+                    telegramClient.communityLinkOrTag,
+                    telegramClient.callSign
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to start persistent service: ${e.message}")
+            }
+        } else {
+            try {
+                VartaRadioService.stop(this)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to stop persistent service: ${e.message}")
+            }
+        }
+    }
+
+    fun setRadioOnlyMode(enabled: Boolean) {
+        _radioOnlyMode.value = enabled
+        try {
+            if (isUserUnlocked(this)) {
+                getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_RADIO_ONLY_MODE, enabled)
+                    .apply()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to persist radio_only_mode: ${e.message}")
+        }
+        if (enabled) {
+            locationHelper.stopLocationUpdates()
+        }
     }
 
     fun markAppLaunched() {
@@ -244,13 +328,6 @@ class SafeCommApplication : Application() {
 
         // Restore any active radio channel session automatically
         telegramClient.restoreSavedSessionIfAny()
-
-        // Keep location updates running while app/service is active
-        try {
-            locationHelper.startLocationUpdates()
-        } catch (e: Exception) {
-            Log.w(TAG, "Location updates deferred: ${e.message}")
-        }
 
         registerScreenOnReceiver()
         startAlertPruneLoop()
